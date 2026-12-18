@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  WAREHOUSE
+}
+
+enum OrderStatus {
+  NEW
+  RESERVED
+  PAID
+  SHIPPED
+  CANCELLED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(MANAGER)
+  orders       Order[]
+  logs         OrderLog[]
+  createdAt    DateTime @default(now())
+}
+
+model Product {
+  id            Int         @id @default(autoincrement())
+  sku           String      @unique
+  name          String
+  purchasePrice Decimal     @db.Decimal(10, 2)
+  salePrice     Decimal     @db.Decimal(10, 2)
+  stockTotal    Int         @default(0)
+  stockReserved Int         @default(0)
+  orderItems    OrderItem[]
+  createdAt     DateTime    @default(now())
+}
+
+model Client {
+  id              Int      @id @default(autoincrement())
+  name            String
+  contactInfo     String?
+  discountPercent Int      @default(0)
+  orders          Order[]
+  createdAt       DateTime @default(now())
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  orderNumber String      @unique
+  status      OrderStatus @default(NEW)
+  totalAmount Decimal     @db.Decimal(10, 2)
+  clientId    Int
+  client      Client      @relation(fields: [clientId], references: [id])
+  managerId   Int
+  manager     User        @relation(fields: [managerId], references: [id])
+  items       OrderItem[]
+  logs        OrderLog[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model OrderItem {
+  id            Int     @id @default(autoincrement())
+  orderId       Int
+  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     Int
+  product       Product @relation(fields: [productId], references: [id])
+  quantity      Int
+  priceAtMoment Decimal @db.Decimal(10, 2)
+}
+
+model OrderLog {
+  id         Int          @id @default(autoincrement())
+  orderId    Int
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User         @relation(fields: [userId], references: [id])
+  action     String       // Например: "CREATE" или "STATUS_CHANGE"
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  comment    String?
+  createdAt  DateTime     @default(now())
+}
